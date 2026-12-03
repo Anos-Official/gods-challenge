@@ -1,12 +1,449 @@
+
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"
-            content="width=device-width, initial-scale=1">
-        <title>Hades</title>
-    </head>
-    <body>
-        
-    </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hades's Challenge</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #20232b;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: clamp(10px, 3vh, 30px) 10px;
+        }
+
+        h1 {
+            color: #b55b5b;
+            font-size: clamp(24px, 5vw, 36px);
+        }
+
+        #maze {
+            display: grid;
+            width: min(550px, 100%, 65vh);
+            margin: 15px auto;
+            background: black;
+            border: 2px solid #555;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            min-width: 0;
+            background: #555;
+        }
+
+        .wall {
+            background: #171717;
+        }
+
+        .dark {
+            background: #000;
+        }
+
+        .explored {
+            opacity: 0.3;
+        }
+
+        .exit {
+            background: green;
+        }
+
+        .player {
+            background: #e34b4b;
+        }
+
+        button {
+            width: clamp(45px, 14vw, 65px);
+            height: 45px;
+            margin: 2px;
+            font-size: 20px;
+            cursor: pointer;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        #ending {
+            position: fixed;
+            inset: 0;
+            background: black;
+            overflow: auto;
+            z-index: 100;
+        }
+
+        #ending img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        #ending-text {
+            position: relative;
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        #ending-text h1 {
+            color: white;
+            font-size: clamp(18px, 4vw, 48px);
+            text-shadow: 2px 2px 5px black;
+            overflow-wrap: anywhere;
+        }
+
+        #reward {
+            font-size: clamp(20px, 4vw, 35px);
+            text-shadow: 2px 2px 5px black;
+        }
+
+        @media (orientation: landscape) and (max-height: 500px) {
+            #maze {
+                width: min(350px, 65vh);
+            }
+
+            h1, h3, p {
+                margin: 8px 0;
+            }
+
+            button {
+                height: 35px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game">
+        <h1>Hades's Challenge</h1>
+
+        <p>Find your way out of the Underworld.</p>
+        <p>Red is you. Green is the exit.</p>
+
+        <h3 id="round"></h3>
+
+        <p id="steps">Steps: 0</p>
+
+        <div id="maze"></div>
+
+        <div id="controls">
+            <div>
+                <button onclick="move(0, -1)">↑</button>
+            </div>
+
+            <div>
+                <button onclick="move(-1, 0)">←</button>
+                <button onclick="move(0, 1)">↓</button>
+                <button onclick="move(1, 0)">→</button>
+            </div>
+        </div>
+
+        <p>Use WASD, arrow keys or the buttons.</p>
+    </div>
+
+    <div id="ending" hidden>
+        <img src="hades.jpg" alt="You have died">
+
+        <div id="ending-text">
+            <h1>
+                WHO IS THIS BRO, YOUR DEAD
+                GET BACK HERE SON
+            </h1>
+
+            <h2 id="reward"></h2>
+        </div>
+    </div>
+
+    <script>
+        const maze = document.getElementById("maze");
+        const roundText = document.getElementById("round");
+        const stepsText = document.getElementById("steps");
+
+        const code = "6193";
+
+        const sizes = [21, 31, 41];
+        const visibility = [4, 3, 2];
+
+        const directions = [
+            [0, -1],
+            [0, 1],
+            [-1, 0],
+            [1, 0]
+        ];
+
+        let level = 0;
+        let size;
+        let map;
+        let explored;
+        let cells;
+
+        let x = 1;
+        let y = 1;
+
+        let exitX;
+        let exitY;
+
+        let steps = 0;
+        let finished = false;
+
+        function generateMaze(size) {
+            let grid = Array.from(
+                { length: size },
+                () => Array(size).fill(1)
+            );
+
+            let stack = [[1, 1]];
+
+            grid[1][1] = 0;
+
+            while (stack.length > 0) {
+                let [cx, cy] = stack[stack.length - 1];
+
+                let options = [];
+
+                for (let [dx, dy] of directions) {
+                    let nx = cx + dx * 2;
+                    let ny = cy + dy * 2;
+
+                    if (
+                        nx > 0 &&
+                        ny > 0 &&
+                        nx < size - 1 &&
+                        ny < size - 1 &&
+                        grid[ny][nx] === 1
+                    ) {
+                        options.push([dx, dy]);
+                    }
+                }
+
+                if (options.length === 0) {
+                    stack.pop();
+                    continue;
+                }
+
+                let [dx, dy] = options[
+                    Math.floor(Math.random() * options.length)
+                ];
+
+                let nx = cx + dx * 2;
+                let ny = cy + dy * 2;
+
+                grid[cy + dy][cx + dx] = 0;
+                grid[ny][nx] = 0;
+
+                stack.push([nx, ny]);
+            }
+
+            return grid;
+        }
+
+        // Find the furthest reachable square from the start.
+        function findExit() {
+            let queue = [[1, 1]];
+
+            let visited = Array.from(
+                { length: size },
+                () => Array(size).fill(false)
+            );
+
+            visited[1][1] = true;
+
+            let index = 0;
+            let furthest = [1, 1];
+
+            while (index < queue.length) {
+                let [cx, cy] = queue[index++];
+
+                furthest = [cx, cy];
+
+                for (let [dx, dy] of directions) {
+                    let nx = cx + dx;
+                    let ny = cy + dy;
+
+                    if (
+                        nx >= 0 &&
+                        ny >= 0 &&
+                        nx < size &&
+                        ny < size &&
+                        map[ny][nx] === 0 &&
+                        !visited[ny][nx]
+                    ) {
+                        visited[ny][nx] = true;
+                        queue.push([nx, ny]);
+                    }
+                }
+            }
+
+            return furthest;
+        }
+
+        function startLevel() {
+            size = sizes[level];
+            map = generateMaze(size);
+
+            explored = Array.from(
+                { length: size },
+                () => Array(size).fill(false)
+            );
+
+            x = 1;
+            y = 1;
+            steps = 0;
+
+            [exitX, exitY] = findExit();
+
+            maze.innerHTML = "";
+
+            maze.style.gridTemplateColumns =
+                `repeat(${size}, minmax(0, 1fr))`;
+
+            cells = [];
+
+            for (let i = 0; i < size * size; i++) {
+                let cell = document.createElement("div");
+
+                cell.className = "cell";
+                maze.appendChild(cell);
+                cells.push(cell);
+            }
+
+            roundText.textContent =
+                `Maze ${level + 1}/${sizes.length}`;
+
+            draw();
+        }
+
+        function draw() {
+            let radius = visibility[level];
+
+            for (let row = 0; row < size; row++) {
+                for (let col = 0; col < size; col++) {
+                    let cell = cells[row * size + col];
+
+                    cell.className = "cell";
+
+                    let distance =
+                        Math.abs(col - x) +
+                        Math.abs(row - y);
+
+                    let visible = distance <= radius;
+
+                    if (visible) {
+                        explored[row][col] = true;
+                    }
+
+                    if (!explored[row][col]) {
+                        cell.classList.add("dark");
+                        continue;
+                    }
+
+                    if (map[row][col] === 1) {
+                        cell.classList.add("wall");
+                    }
+
+                    if (col === exitX && row === exitY) {
+                        cell.classList.add("exit");
+                    }
+
+                    if (!visible) {
+                        cell.classList.add("explored");
+                    }
+
+                    if (col === x && row === y) {
+                        cell.classList.add("player");
+                    }
+                }
+            }
+
+            stepsText.textContent = "Steps: " + steps;
+        }
+
+        function move(dx, dy) {
+            if (finished) return;
+
+            let nx = x + dx;
+            let ny = y + dy;
+
+            if (
+                nx < 0 ||
+                ny < 0 ||
+                nx >= size ||
+                ny >= size ||
+                map[ny][nx] === 1
+            ) {
+                return;
+            }
+
+            x = nx;
+            y = ny;
+
+            steps++;
+
+            if (x === exitX && y === exitY) {
+                level++;
+
+                if (level === sizes.length) {
+                    win();
+                    return;
+                }
+
+                startLevel();
+                return;
+            }
+
+            draw();
+        }
+
+        function win() {
+            finished = true;
+
+            document.getElementById("game").hidden = true;
+            document.getElementById("ending").hidden = false;
+
+            document.getElementById("reward").textContent =
+                "Your code is: " + code;
+        }
+
+        document.addEventListener("keydown", e => {
+            switch (e.key.toLowerCase()) {
+                case "w":
+                case "arrowup":
+                    e.preventDefault();
+                    move(0, -1);
+                    break;
+
+                case "s":
+                case "arrowdown":
+                    e.preventDefault();
+                    move(0, 1);
+                    break;
+
+                case "a":
+                case "arrowleft":
+                    e.preventDefault();
+                    move(-1, 0);
+                    break;
+
+                case "d":
+                case "arrowright":
+                    e.preventDefault();
+                    move(1, 0);
+                    break;
+            }
+        });
+
+        startLevel();
+    </script>
+
+</body>
 </html>

@@ -1,12 +1,250 @@
+
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"
-            content="width=device-width, initial-scale=1">
-        <title>Khronos</title>
-    </head>
-    <body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khronos's Challenge</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #20232b;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: clamp(10px, 4vh, 40px) 15px;
+        }
+
+        h1 {
+            color: #d4c49a;
+            font-size: clamp(24px, 5vw, 36px);
+        }
+
+        p {
+            font-size: clamp(14px, 3vw, 16px);
+        }
+
+        #timer {
+            font-size: clamp(40px, 12vw, 80px);
+            margin: 30px 0;
+        }
+
+        #target {
+            width: min(280px, 100%);
+            height: clamp(80px, 25vh, 150px);
+            background: #555;
+            color: white;
+            border: 2px solid black;
+            font-size: 22px;
+            cursor: pointer;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        #message {
+            min-height: 40px;
+        }
+
+        #ending {
+            position: fixed;
+            inset: 0;
+            background: #20232b;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        #ending[hidden] {
+            display: none;
+        }
+
+        #ending h1 {
+            color: white;
+            font-size: clamp(36px, 10vw, 80px);
+            margin: 10px;
+        }
+
+        #ending p {
+            font-size: clamp(18px, 5vw, 30px);
+        }
+
+        #ending {
+            background: black;
+            overflow: auto;
+        }
         
-    </body>
+        #ending img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        
+        #ending-text {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 20px;
+            text-shadow: 2px 2px 5px black;
+        }
+        
+        #ending-text h1 {
+            color: white;
+            font-size: clamp(30px, 8vw, 70px);
+        }
+        
+        #ending-text p {
+            color: white;
+            font-size: clamp(18px, 4vw, 30px);
+        }
+
+        @media (max-height: 500px) {
+            body {
+                padding: 5px 10px;
+            }
+
+            h1, h3, p {
+                margin: 8px 0;
+            }
+
+            #timer {
+                margin: 15px 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game">
+        <h1>Khronos's Challenge</h1>
+
+        <p>Prove your understanding of time.</p>
+        <p>Stop the invisible timer at the requested time.</p>
+
+        <h3 id="round"></h3>
+
+        <p id="goal"></p>
+
+        <div id="timer">0.00</div>
+
+        <button id="target">Start</button>
+
+        <p id="message"></p>
+    </div>
+
+    <div id="ending" hidden>
+        <img src="khronos.jpg" alt="You returned home">
+    
+        <div id="ending-text">
+            <h1>You Win!</h1>
+            <p>You returned home.</p>
+        </div>
+    </div>
+
+    <script>
+        const target = document.getElementById("target");
+        const timer = document.getElementById("timer");
+        const message = document.getElementById("message");
+        const roundText = document.getElementById("round");
+        const goalText = document.getElementById("goal");
+
+        const rounds = [
+            { time: 5, tolerance: 0.5 },
+            { time: 8, tolerance: 0.4 },
+            { time: 10, tolerance: 0.3 }
+        ];
+
+        let round = 0;
+        let running = false;
+        let startTime = 0;
+
+        function updateRound() {
+            let current = rounds[round];
+
+            roundText.textContent =
+                `Round ${round + 1}/${rounds.length}`;
+
+            goalText.textContent =
+                `Stop at ${current.time} seconds (±${current.tolerance}s)`;
+
+            timer.textContent = "0.00";
+            target.textContent = "Start";
+            target.style.background = "#555";
+        }
+
+        function startTimer() {
+            running = true;
+            startTime = performance.now();
+
+            timer.textContent = "?.??";
+            target.textContent = "Stop";
+            target.style.background = "darkred";
+
+            message.textContent = "";
+        }
+
+        function stopTimer() {
+            running = false;
+
+            let elapsed =
+                (performance.now() - startTime) / 1000;
+
+            let current = rounds[round];
+
+            let difference =
+                Math.abs(elapsed - current.time);
+
+            timer.textContent = elapsed.toFixed(2);
+
+            if (difference <= current.tolerance) {
+                round++;
+
+                if (round === rounds.length) {
+                    win();
+                    return;
+                }
+
+                message.textContent =
+                    `Correct! You stopped at ${elapsed.toFixed(2)}s.`;
+
+                updateRound();
+            } else {
+                message.textContent =
+                    `You were ${difference.toFixed(2)}s off. Try again.`;
+
+                target.textContent = "Retry";
+                target.style.background = "#555";
+            }
+        }
+
+        function win() {
+            document.getElementById("game").hidden = true;
+            document.getElementById("ending").hidden = false;
+        }
+
+        target.onclick = () => {
+            if (running) {
+                stopTimer();
+            } else {
+                startTimer();
+            }
+        };
+
+        updateRound();
+    </script>
+
+</body>
 </html>

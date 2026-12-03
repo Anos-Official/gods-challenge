@@ -1,12 +1,243 @@
+
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"
-            content="width=device-width, initial-scale=1">
-        <title>Posiedon</title>
-    </head>
-    <body>
-        
-    </body>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Poseidon's Challenge</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #20232b;
+            color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding: clamp(10px, 4vh, 40px) 15px;
+        }
+
+        h1 {
+            font-size: clamp(24px, 5vw, 36px);
+        }
+
+        p {
+            font-size: clamp(14px, 3vw, 16px);
+        }
+
+        #target {
+            width: min(280px, 100%);
+            height: clamp(100px, 35vh, 200px);
+            background: gray;
+            border: 2px solid black;
+            color: white;
+            font-size: clamp(18px, 4vw, 20px);
+            cursor: pointer;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        #ending {
+            position: fixed;
+            inset: 0;
+            background: black;
+            z-index: 100;
+            overflow: auto;
+        }
+
+        #ending[hidden] {
+            display: none;
+        }
+
+        #ending img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        #ending-text {
+            position: relative;
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            padding-bottom: max(20px, env(safe-area-inset-bottom));
+        }
+
+        #ending-text h1 {
+            font-size: clamp(18px, 4vw, 48px);
+            text-shadow: 2px 2px 5px black;
+            overflow-wrap: anywhere;
+        }
+
+        #reward {
+            font-size: clamp(20px, 4vw, 35px);
+            text-shadow: 2px 2px 5px black;
+        }
+
+        @media (orientation: landscape) and (max-height: 500px) {
+            body {
+                padding: 5px 10px;
+            }
+
+            h1, h3, p {
+                margin: 8px 0;
+            }
+
+            #target {
+                height: clamp(70px, 30vh, 150px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="game">
+        <h1>Poseidon's Challenge</h1>
+
+        <p>Click when the button turns green.</p>
+        <p id="instructions"></p>
+
+        <h3 id="round"></h3>
+
+        <button id="target">Start</button>
+
+        <p id="message"></p>
+    </div>
+
+    <div id="ending" hidden>
+        <img src="poseidon.jpg" alt="You died">
+
+        <div id="ending-text">
+            <h1>
+                YOU DARE STAND BEFORE ME! POSIEDON?! DIE LIL BRO
+            </h1>
+
+            <h2 id="reward"></h2>
+        </div>
+    </div>
+
+    <script>
+        const target = document.getElementById("target");
+        const message = document.getElementById("message");
+        const roundText = document.getElementById("round");
+
+        const code = "7351";
+        const maxRounds = 5;
+
+        let round = 1;
+        let state = "idle";
+        let startTime;
+        let timer;
+        let deadline;
+
+        document.getElementById("instructions").textContent =
+            `Complete ${maxRounds} rounds without failing.`;
+
+        roundText.textContent = `Round 1/${maxRounds}`;
+
+        function nextRound() {
+            state = "waiting";
+
+            roundText.textContent = `Round ${round}/${maxRounds}`;
+
+            target.style.background = "darkred";
+            target.textContent = "Wait...";
+
+            let delay = 1000 + Math.random() * 4000;
+            let limit = 350 - (round - 1) * 10;
+
+            timer = setTimeout(() => {
+                state = "ready";
+
+                target.style.background = "green";
+                target.textContent = "CLICK!";
+
+                startTime = performance.now();
+
+                deadline = setTimeout(() => {
+                    fail("Too slow!");
+                }, limit);
+
+            }, delay);
+        }
+
+        function fail(reason) {
+            clearTimeout(timer);
+            clearTimeout(deadline);
+
+            state = "idle";
+            round = 1;
+
+            target.style.background = "gray";
+            target.textContent = "Restart";
+
+            message.textContent = reason;
+            roundText.textContent = `Round 1/${maxRounds}`;
+        }
+
+        function win() {
+            state = "finished";
+            target.disabled = true;
+
+            document.getElementById("game").hidden = true;
+            document.getElementById("ending").hidden = false;
+        }
+
+        function handleInput() {
+            if (state === "idle") {
+                message.textContent = "";
+                nextRound();
+            }
+
+            else if (state === "waiting") {
+                fail("Too early!");
+            }
+
+            else if (state === "ready") {
+                clearTimeout(deadline);
+
+                let reaction = Math.round(
+                    performance.now() - startTime
+                );
+
+                let limit = 350 - (round - 1) * 10;
+
+                if (reaction > limit) {
+                    fail("Too slow!");
+                    return;
+                }
+
+                message.textContent = reaction + " ms";
+
+                if (round === maxRounds) {
+                    win();
+                    return;
+                }
+
+                round++;
+                nextRound();
+            }
+        }
+
+        target.addEventListener("pointerdown", e => {
+            if (!e.isPrimary || e.button !== 0) return;
+            handleInput();
+        });
+
+        target.addEventListener("click", e => {
+            if (e.detail === 0) {
+                handleInput();
+            }
+        });
+    </script>
+
+</body>
 </html>
